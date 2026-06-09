@@ -32,10 +32,20 @@ enum ORTRuntime {
         }
     }
 
-    static func sessionOptions(for provider: ExecutionProvider) throws -> ORTSessionOptions {
+    static func sessionOptions(
+        for provider: ExecutionProvider,
+        intraOpThreads: Int = 1
+    ) throws -> ORTSessionOptions {
         let options: ORTSessionOptions
         do {
             options = try ORTSessionOptions()
+            // Cap the intra-op thread pool. ORT defaults to core-count, but
+            // these models are tiny and run continuously, so the default pool
+            // burns ~6-7× the CPU across worker threads for no latency gain.
+            // `0` leaves ORT's default untouched.
+            if intraOpThreads > 0 {
+                try options.setIntraOpNumThreads(Int32(intraOpThreads))
+            }
         } catch {
             throw WakeWordError.runtimeFailure(underlying: error)
         }

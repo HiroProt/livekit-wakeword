@@ -74,15 +74,25 @@ public final class WakeWordModel: @unchecked Sendable {
     ///   - sampleRate: Sample rate of the PCM the caller will feed in.
     ///   - executionProvider: Which ONNX Runtime execution provider to use.
     ///     Defaults to ``ExecutionProvider/coreML`` (ANE + GPU + CPU).
+    ///   - intraOpThreads: Size of the ONNX Runtime intra-op thread pool for
+    ///     the mel/embedding/classifier sessions. Defaults to `1`. These
+    ///     models are small and run continuously (e.g. always-on wake-word
+    ///     listening), where ORT's default pool (= core count) spends ~6-7×
+    ///     the CPU across worker threads for no latency gain. Pass `0` to keep
+    ///     ORT's default, or a higher value if you have measured a benefit.
     public init(
         models modelURLs: [URL],
         sampleRate: UInt32,
-        executionProvider: ExecutionProvider = .coreML
+        executionProvider: ExecutionProvider = .coreML,
+        intraOpThreads: Int = 1
     ) throws {
         self.sampleRate = sampleRate
         self.executionProvider = executionProvider
         self.env = try ORTRuntime.sharedEnv()
-        self.sessionOptions = try ORTRuntime.sessionOptions(for: executionProvider)
+        self.sessionOptions = try ORTRuntime.sessionOptions(
+            for: executionProvider,
+            intraOpThreads: intraOpThreads
+        )
         self.melFrontend = try MelFrontend(env: env, options: sessionOptions)
         self.embedding = try EmbeddingModel(env: env, options: sessionOptions)
         self.resampler = sampleRate == UInt32(WakeWordConstants.modelSampleRate)
